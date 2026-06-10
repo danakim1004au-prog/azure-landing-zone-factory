@@ -21,18 +21,18 @@ echo "==> Target subscription:"
 az account show --query "{name:name, id:id}" -o table
 
 echo "==> Resource groups matching rg-${PREFIX}-*:"
-GROUPS=$(az group list --query "[?starts_with(name, 'rg-${PREFIX}-')].name" -o tsv)
-if [[ -z "$GROUPS" ]]; then
+mapfile -t GROUPS < <(az group list --query "[?starts_with(name, 'rg-${PREFIX}-')].name" -o tsv)
+if [[ ${#GROUPS[@]} -eq 0 ]]; then
   echo "    (none found)"
 else
-  echo "$GROUPS" | sed 's/^/    /'
+  printf '    %s\n' "${GROUPS[@]}"
 fi
 
 read -r -p "Delete ALL of the above plus policies and budget? [y/N] " CONFIRM
 [[ "$CONFIRM" == "y" || "$CONFIRM" == "Y" ]] || { echo "Aborted."; exit 1; }
 
 # 1. Resource groups (fire all deletes, then wait)
-for RG in $GROUPS; do
+for RG in "${GROUPS[@]}"; do
   echo "==> Deleting $RG (async)..."
   az group delete --name "$RG" --yes --no-wait
 done
@@ -54,7 +54,7 @@ echo "==> Deleting budget..."
 az consumption budget delete --budget-name "budget-${PREFIX}-monthly" 2>/dev/null || echo "    (not found)"
 
 # 4. Wait for RG deletions to finish so nothing keeps billing
-for RG in $GROUPS; do
+for RG in "${GROUPS[@]}"; do
   echo "==> Waiting for $RG to finish deleting..."
   az group wait --name "$RG" --deleted --timeout 1800 2>/dev/null || true
 done

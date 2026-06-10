@@ -17,6 +17,9 @@
     Requires: Az.Resources, Az.Network. Run Connect-AzAccount first.
 #>
 [CmdletBinding(SupportsShouldProcess)]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute(
+    'PSAvoidUsingConvertToSecureStringWithPlainText', '',
+    Justification = 'Generates a random throwaway placeholder secure string; only used when -DeployVm is not set, in which case main.bicep never creates a VM with it.')]
 param(
     [Parameter(Mandatory)]
     [ValidatePattern('^[a-z0-9]{3,12}$')]
