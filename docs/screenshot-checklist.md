@@ -11,14 +11,31 @@ filenames. Together they prove every claim the README makes.
       **Connected**.
 - [ ] `03-network-topology.png` — Network Watcher → Topology for the hub RG.
       The hub-spoke diagram in one picture (the money shot).
-- [ ] `04-firewall-overview.png` — Azure Firewall overview: provisioning
+- [x] `04-firewall-overview.png` — Azure Firewall overview: provisioning
       succeeded, policy attached, private IP visible.
-- [ ] `05-spoke-route-table.png` — rt-lzf-contoso → Routes:
-      `0.0.0.0/0 → VirtualAppliance (firewall private IP)`.
+
+  ![Firewall overview](../evidence/04-firewall-overview.png)
+
+  `afw-lzf` Essentials: `Provisioning state: Succeeded`, `Firewall policy:
+  afwp-lzf`, `Private IP: 10.0.0.4` — this IP is the next hop used by the
+  spoke route tables (see below).
+
+- [x] `05-spoke-route-table.png` — rt-lzf-contoso → Subnets: both
+      `snet-workload` and `snet-data` are associated with the route table
+      (which forces `0.0.0.0/0 → VirtualAppliance 10.0.0.4`, the firewall
+      private IP from item 04).
+
+  ![Spoke route table associations](../evidence/05-spoke-route-table.png)
+
 - [ ] `06-nsg-rules.png` — nsg-lzf-contoso → Inbound security rules, the
       deny-internet rule at the bottom.
-- [ ] `07-bastion-session.png` — Bastion SSH session connected to the contoso
+- [x] `07-bastion-session.png` — Bastion SSH session connected to the contoso
       VM (proves no-public-IP access path works).
+
+  ![Bastion session](../evidence/07-bastion-session.png)
+
+  Connected via Bastion (`bas-lzf`) as `lzfadmin` to `vmlzfcontoso` —
+  Ubuntu 24.04.4 LTS, no public IP on the VM's NIC.
 
 ## Monitoring
 

@@ -21,7 +21,11 @@ echo "==> Target subscription:"
 az account show --query "{name:name, id:id}" -o table
 
 echo "==> Resource groups matching rg-${PREFIX}-*:"
-mapfile -t GROUPS < <(az group list --query "[?starts_with(name, 'rg-${PREFIX}-')].name" -o tsv)
+GROUPS=()
+while IFS= read -r line; do
+  [[ -n "$line" ]] && GROUPS+=("$line")
+done < <(az group list --query "[?starts_with(name, 'rg-${PREFIX}-')].name" -o tsv)
+
 if [[ ${#GROUPS[@]} -eq 0 ]]; then
   echo "    (none found)"
 else

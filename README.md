@@ -48,6 +48,17 @@ project does it as code:
 Architecture diagram, design decisions, and the cost model:
 [docs/architecture.md](docs/architecture.md).
 
+## Evidence
+
+Captured from the live deployment in `australiaeast` before teardown. Full
+list of 20 evidence items: [docs/screenshot-checklist.md](docs/screenshot-checklist.md).
+
+| | |
+| --- | --- |
+| **Azure Firewall provisioned** — `afw-lzf` Essentials showing `Provisioning state: Succeeded`, `Firewall policy: afwp-lzf`, `Private IP: 10.0.0.4` | ![Firewall overview](evidence/04-firewall-overview.png) |
+| **Spoke route table** — `rt-lzf-contoso` associated with both `snet-workload` and `snet-data`, forcing egress through the firewall private IP above | ![Spoke route table](evidence/05-spoke-route-table.png) |
+| **Bastion access, no public IP** — SSH session into `vm-lzf-contoso` (Ubuntu 24.04 LTS) via `bas-lzf` | ![Bastion session](evidence/07-bastion-session.png) |
+
 ## Repository layout
 
 ```
