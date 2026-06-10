@@ -1,0 +1,10 @@
+# Compiled Bicep output
+*.json.bicep.json
+bicep/**/*.json
+
+# Local secrets / overrides
+*.local.*
+.env
+
+# macOS
+.DS_Store

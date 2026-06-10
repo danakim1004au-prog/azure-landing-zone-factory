@@ -1,0 +1,46 @@
+// ============================================================================
+// VM health — the queries behind the "is the client's server OK?" ticket
+// Run in: Log Analytics workspace log-<prefix>
+// ============================================================================
+
+// 1. Which VMs stopped reporting, and when did we last hear from them?
+//    First query for any "server down" ticket.
+Heartbeat
+| summarize LastHeartbeat = max(TimeGenerated) by Computer, ComputerIP
+| extend MinutesSilent = datetime_diff('minute', now(), LastHeartbeat)
+| where MinutesSilent > 10
+| order by MinutesSilent desc
+
+// 2. CPU trend per VM over the last 4 hours, 5-minute buckets.
+//    Confirms whether a "slow server" complaint is CPU-bound.
+Perf
+| where TimeGenerated > ago(4h)
+| where ObjectName == "Processor" and CounterName == "% Processor Time"
+| summarize AvgCpu = avg(CounterValue), MaxCpu = max(CounterValue)
+    by Computer, bin(TimeGenerated, 5m)
+| render timechart
+
+// 3. Disks running out of space (capacity tickets before they become outages).
+Perf
+| where TimeGenerated > ago(1h)
+| where ObjectName == "Logical Disk" and CounterName == "% Used Space"
+| summarize UsedPct = max(CounterValue) by Computer, InstanceName
+| where UsedPct > 80
+| order by UsedPct desc
+
+// 4. Memory pressure across the fleet.
+Perf
+| where TimeGenerated > ago(4h)
+| where ObjectName == "Memory" and CounterName == "% Used Memory"
+| summarize AvgMem = avg(CounterValue) by Computer, bin(TimeGenerated, 15m)
+| render timechart
+
+// 5. Failed SSH logins from syslog — early signal of brute-force attempts.
+Syslog
+| where TimeGenerated > ago(24h)
+| where Facility in ("auth", "authpriv")
+| where SyslogMessage has "Failed password"
+| parse SyslogMessage with * "Failed password for " User " from " SourceIp " port" *
+| summarize Attempts = count() by Computer, User, SourceIp
+| where Attempts > 5
+| order by Attempts desc

@@ -1,0 +1,54 @@
+// ============================================================================
+// Change auditing — "what changed before the outage?"
+// Run in: Log Analytics workspace log-<prefix> (AzureActivity table) or
+// Azure Resource Graph where noted.
+// ============================================================================
+
+// 1. Every write/delete in the subscription in the last 24h, newest first.
+//    The single most useful query in incident triage.
+AzureActivity
+| where TimeGenerated > ago(24h)
+| where CategoryValue == "Administrative"
+| where OperationNameValue endswith "/write" or OperationNameValue endswith "/delete"
+| project TimeGenerated, Caller, OperationNameValue, ResourceGroup,
+          Resource = tostring(split(_ResourceId, "/")[-1]), ActivityStatusValue
+| order by TimeGenerated desc
+
+// 2. Who touched network security groups, and what was the outcome?
+//    Pairs with the activity-log alert deployed by monitor.bicep.
+AzureActivity
+| where TimeGenerated > ago(7d)
+| where OperationNameValue has "networkSecurityGroups"
+| project TimeGenerated, Caller, OperationNameValue, ResourceGroup, ActivityStatusValue
+| order by TimeGenerated desc
+
+// 3. Failed deployments — surface partial rollouts before clients notice.
+AzureActivity
+| where TimeGenerated > ago(7d)
+| where OperationNameValue == "MICROSOFT.RESOURCES/DEPLOYMENTS/WRITE"
+| where ActivityStatusValue in ("Failure", "Failed")
+| project TimeGenerated, Caller, ResourceGroup, Properties
+| order by TimeGenerated desc
+
+// 4. Sign-in style summary: who is actually operating this subscription?
+AzureActivity
+| where TimeGenerated > ago(30d)
+| where CategoryValue == "Administrative"
+| summarize Operations = count(), LastSeen = max(TimeGenerated) by Caller
+| order by Operations desc
+
+// ---------------------------------------------------------------------------
+// Azure Resource Graph (run with: az graph query -q "<query>")
+// ---------------------------------------------------------------------------
+
+// 5. Inventory by client tag — instant per-client asset list for reports.
+//    resources
+//    | where tags.project == "azure-landing-zone-factory"
+//    | summarize Count = count() by Client = tostring(tags.client), type
+//    | order by Client asc, Count desc
+
+// 6. Resources missing the mandatory client tag (should match policy findings).
+//    resources
+//    | where tags.project == "azure-landing-zone-factory"
+//    | where isempty(tostring(tags.client))
+//    | project name, type, resourceGroup

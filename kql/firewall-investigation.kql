@@ -1,0 +1,41 @@
+// ============================================================================
+// Azure Firewall investigation — "why can't the client reach X?"
+// Run in: Log Analytics workspace log-<prefix>
+// Uses the resource-specific firewall tables (structured columns).
+// ============================================================================
+
+// 1. Recent denied network traffic — the first stop for connectivity tickets.
+AZFWNetworkRule
+| where TimeGenerated > ago(1h)
+| where Action == "Deny"
+| project TimeGenerated, SourceIp, DestinationIp, DestinationPort, Protocol, Policy, Rule
+| order by TimeGenerated desc
+
+// 2. Denied web requests by FQDN — catches blocked SaaS/update endpoints.
+AZFWApplicationRule
+| where TimeGenerated > ago(1h)
+| where Action == "Deny"
+| summarize Hits = count() by Fqdn, SourceIp, Protocol
+| order by Hits desc
+
+// 3. Trace one source IP through the firewall (swap in the client VM's IP).
+//    Confirms whether the UDR is actually forcing traffic through the hub.
+let sourceIp = "10.1.0.4";
+union AZFWNetworkRule, AZFWApplicationRule
+| where TimeGenerated > ago(30m)
+| where SourceIp == sourceIp
+| project TimeGenerated, Type, Action, DestinationIp, Fqdn = column_ifexists("Fqdn", ""), DestinationPort
+| order by TimeGenerated desc
+
+// 4. Top talkers by destination — spot data exfiltration or runaway sync jobs.
+AZFWNetworkRule
+| where TimeGenerated > ago(24h)
+| where Action == "Allow"
+| summarize Connections = count() by SourceIp, DestinationIp, DestinationPort
+| top 20 by Connections
+
+// 5. Threat intelligence hits — known-bad destinations contacted from spokes.
+AZFWThreatIntel
+| where TimeGenerated > ago(7d)
+| project TimeGenerated, SourceIp, DestinationIp, Fqdn, Action, ThreatDescription
+| order by TimeGenerated desc
